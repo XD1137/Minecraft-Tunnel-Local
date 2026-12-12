@@ -115,11 +115,11 @@ final class NekoGateCommandManager implements NekoGateAPI.CommandRegistry {
                                cn.xd1137.viaproxy.commandapi.CommandContext context) {
         if (!(context.sender() instanceof ProxyConnection connection)
                 || connection.getGameProfile() == null
-                || connection.getGameProfile().getName() == null) {
+                || connection.getGameProfile().name() == null) {
             return;
         }
         var profile = connection.getGameProfile();
-        NekoGateAPI.Player player = new NekoGateAPI.Player(profile.getId(), profile.getName());
+        NekoGateAPI.Player player = new NekoGateAPI.Player(profile.id(), profile.name());
         Consumer<String> reply = message -> this.players.sendMessage(player.name(), message);
         dispatch(player, context.input(), reply, this.authentication.isAuthenticated(player));
     }
@@ -163,7 +163,7 @@ final class NekoGateCommandManager implements NekoGateAPI.CommandRegistry {
         try {
             registration.executor().execute(new Context(player, List.copyOf(tokens.subList(1, tokens.size())),
                     input, safeReply));
-        } catch (Throwable error) {
+        } catch (Exception | LinkageError error) {
             System.err.println("[NekoGate] Extension command failed (" + commandName + "): " + error);
             safeReply.accept("§cAn error occurred while executing this command.");
         }
