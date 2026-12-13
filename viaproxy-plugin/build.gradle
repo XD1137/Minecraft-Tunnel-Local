@@ -45,7 +45,8 @@ jar {
 
 tasks.register('apiJar', Jar) {
     archiveBaseName = 'nekogate-api'
-    archiveVersion = project.version
+    // The extension API has its own compatibility version, independent of the plugin release.
+    archiveVersion = '1.7.0'
     from sourceSets.main.output
     include 'cn/mits/nekogate/api/**'
 }
