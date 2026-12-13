@@ -158,6 +158,43 @@ pub fn parse_handshake(data: &[u8]) -> Option<Handshake> {
     })
 }
 
+/// Rewrite a Transfer-intent handshake (next_state=3) into a normal
+/// Login-intent handshake (next_state=2) before it reaches ViaProxy.
+/// The packet payload excludes the outer frame-length VarInt.
+pub fn rewrite_transfer_intention(data: &[u8]) -> Option<Vec<u8>> {
+    let (packet_id, mut pos) = read_varint_slice(data);
+    if packet_id != 0 || pos == 0 {
+        return None;
+    }
+
+    let (_, protocol_len) = read_varint_slice(&data[pos..]);
+    if protocol_len == 0 {
+        return None;
+    }
+    pos += protocol_len;
+
+    let (host_len, length_len) = read_varint_slice(&data[pos..]);
+    if length_len == 0 || host_len < 0 {
+        return None;
+    }
+    pos += length_len;
+
+    let host_end = pos.checked_add(host_len as usize)?;
+    let port_end = host_end.checked_add(2)?;
+    if port_end > data.len() {
+        return None;
+    }
+
+    let (intention, intention_len) = read_varint_slice(&data[port_end..]);
+    if intention != 3 || intention_len != 1 || port_end + intention_len != data.len() {
+        return None;
+    }
+
+    let mut rewritten = data.to_vec();
+    rewritten[port_end] = 2;
+    Some(rewritten)
+}
+
 pub fn next_state_name(ns: i32) -> &'static str {
     match ns {
         1 => "状态查询",
@@ -211,6 +248,36 @@ mod handshake_tests {
         assert_eq!(handshake.host, "localhost");
         assert_eq!(handshake.port, 25565);
         assert_eq!(handshake.next_state, 2);
+    }
+
+    #[test]
+    fn rewrites_transfer_intention_to_login_intention() {
+        // Packet ID 0, protocol 766, host "localhost", port 25565, intent 3.
+        let transfer = vec![
+            0x00, 0xFE, 0x05, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't',
+            0x63, 0xDD, 0x03,
+        ];
+        let rewritten = rewrite_transfer_intention(&transfer).expect("transfer handshake");
+        assert_eq!(rewritten.last(), Some(&0x02));
+        assert_eq!(parse_handshake(&rewritten).expect("rewritten handshake").next_state, 2);
+        assert_eq!(&rewritten[..rewritten.len() - 1], &transfer[..transfer.len() - 1]);
+    }
+
+    #[test]
+    fn does_not_rewrite_normal_login_or_status_handshakes() {
+        for intention in [1u8, 2u8] {
+            let payload = vec![
+                0x00, 0xFE, 0x05, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't',
+                0x63, 0xDD, intention,
+            ];
+            assert!(rewrite_transfer_intention(&payload).is_none());
+        }
+    }
+
+    #[test]
+    fn rejects_truncated_transfer_handshake() {
+        let transfer = [0x00, 0xFE, 0x05, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't'];
+        assert!(rewrite_transfer_intention(&transfer).is_none());
     }
 
     #[test]
