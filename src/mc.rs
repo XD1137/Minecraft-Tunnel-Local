@@ -1,4 +1,4 @@
-﻿use std::io::{Read, Write};
+use std::io::{Read, Write};
 
 use flate2::read::ZlibDecoder;
 
@@ -158,6 +158,48 @@ pub fn parse_handshake(data: &[u8]) -> Option<Handshake> {
     })
 }
 
+/// Normalize the Minecraft 1.20.5+ Transfer handshake intention (3) to
+/// an ordinary Login intention (2) before forwarding it to ViaProxy.
+///
+/// The handshake payload does not include the outer packet-length prefix.
+/// The replacement is safe in-place because both intention values are
+/// single-byte VarInts.
+pub fn normalize_transfer_handshake(data: &[u8]) -> Option<Vec<u8>> {
+    let handshake = parse_handshake(data)?;
+    match handshake.next_state {
+        1 | 2 => Some(data.to_vec()),
+        3 => {
+            let (packet_id, mut offset) = read_varint_slice(data);
+            if packet_id != 0 || offset == 0 {
+                return None;
+            }
+
+            let (_, protocol_len) = read_varint_slice(&data[offset..]);
+            if protocol_len == 0 {
+                return None;
+            }
+            offset = offset.checked_add(protocol_len)?;
+
+            let (host_len, host_len_bytes) = read_varint_slice(&data[offset..]);
+            if host_len < 0 || host_len_bytes == 0 {
+                return None;
+            }
+            offset = offset.checked_add(host_len_bytes)?;
+            offset = offset.checked_add(host_len as usize)?;
+            offset = offset.checked_add(2)?;
+
+            // Intention 3 and intention 2 are both one-byte VarInts.
+            if data.get(offset) != Some(&3) {
+                return None;
+            }
+            let mut normalized = data.to_vec();
+            normalized[offset] = 2;
+            Some(normalized)
+        }
+        _ => None,
+    }
+}
+
 pub fn next_state_name(ns: i32) -> &'static str {
     match ns {
         1 => "状态查询",
@@ -223,6 +265,42 @@ mod handshake_tests {
         let handshake = parse_handshake(&payload).expect("valid transfer handshake");
         assert_eq!(handshake.next_state, 3);
         assert_eq!(next_state_name(handshake.next_state), "转服");
+    }
+
+    #[test]
+    fn rewrites_transfer_intention_three_to_login_intention_two() {
+        let transfer = [
+            0x00, 0x86, 0x06, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't',
+            0x63, 0xDD, 0x03,
+        ];
+        let normalized = normalize_transfer_handshake(&transfer).expect("valid transfer handshake");
+        assert_eq!(normalized.last(), Some(&2));
+        assert_eq!(parse_handshake(&normalized).expect("normalized handshake").next_state, 2);
+        assert_eq!(parse_handshake(&transfer).expect("original handshake").next_state, 3);
+    }
+
+    #[test]
+    fn keeps_normal_login_and_status_handshakes_unchanged() {
+        let login = [
+            0x00, 0xFD, 0x05, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't',
+            0x63, 0xDD, 0x02,
+        ];
+        let status = [
+            0x00, 0xFD, 0x05, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't',
+            0x63, 0xDD, 0x01,
+        ];
+        assert_eq!(normalize_transfer_handshake(&login).as_deref(), Some(login.as_slice()));
+        assert_eq!(normalize_transfer_handshake(&status).as_deref(), Some(status.as_slice()));
+    }
+
+    #[test]
+    fn rejects_unsupported_or_malformed_handshake_intentions() {
+        let unsupported = [
+            0x00, 0xFD, 0x05, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't',
+            0x63, 0xDD, 0x04,
+        ];
+        assert!(normalize_transfer_handshake(&unsupported).is_none());
+        assert!(normalize_transfer_handshake(&[0x00, 0xFD, 0x05]).is_none());
     }
 
     #[test]
