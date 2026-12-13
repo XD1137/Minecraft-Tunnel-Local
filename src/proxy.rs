@@ -183,27 +183,21 @@ pub fn handle_client(
             .unwrap_or_else(|_| "?".into())
     ));
 
-    let forwarded_handshake = if handshake.as_ref().is_some_and(|h| h.next_state == 3) {
-        let (_, a) = read_varint_slice(&hs_pkt);
-        let (_, b) = read_varint_slice(&hs_pkt[a..]);
-        let (host_len, c) = read_varint_slice(&hs_pkt[a + b..]);
-        if a == 0 || b == 0 || c == 0 || host_len < 0 {
-            logger.warn(&format!("[{}] 转服握手格式异常，拒绝转发", conn_id));
+    let forwarded_handshake = match normalize_transfer_handshake(&hs_pkt) {
+        Some(packet) => {
+            if handshake.as_ref().is_some_and(|h| h.next_state == 3) {
+                logger.info(&format!(
+                    "[{}] 强制转服：将客户端握手意图 Intent 3 改写为普通登录 Intent 2",
+                    conn_id
+                ));
+            }
+            packet
+        }
+        None => {
+            logger.warn(&format!("[{}] 握手意图无法规范化，拒绝转发", conn_id));
             ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::Relaxed);
             return;
         }
-        let state_offset = a + b + c + host_len as usize + 2;
-        let mut packet = hs_pkt.clone();
-        if state_offset >= packet.len() || packet[state_offset] != 3 {
-            logger.warn(&format!("[{}] 转服握手意图编码异常，拒绝转发", conn_id));
-            ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::Relaxed);
-            return;
-        }
-        packet[state_offset] = 2;
-        logger.info(&format!("[{}] 强制转服：将握手意图 3 转换为普通登录意图 2", conn_id));
-        packet
-    } else {
-        hs_pkt.clone()
     };
 
     // 转发握手
