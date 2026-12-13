@@ -123,9 +123,8 @@ pub fn handle_client(
                 h.port,
                 next_state_name(h.next_state)
             ));
-            // Minecraft 1.20.5+ defines intention 3 as a transferred connection.
-            // Login-Hall uses the protocol Transfer packet, so this is a valid
-            // handshake and must be forwarded to ViaProxy like Login/Status.
+            // ViaProxy does not accept Transfer intent as a normal backend
+            // login. It is rewritten to Login intent below before forwarding.
             if !matches!(h.next_state, 1 | 2 | 3) {
                 logger.warn(&format!(
                     "[{}] {} 状态={} 拒绝转发",
@@ -184,24 +183,20 @@ pub fn handle_client(
     ));
 
     let forwarded_handshake = if handshake.as_ref().is_some_and(|h| h.next_state == 3) {
-        let (_, a) = read_varint_slice(&hs_pkt);
-        let (_, b) = read_varint_slice(&hs_pkt[a..]);
-        let (host_len, c) = read_varint_slice(&hs_pkt[a + b..]);
-        if a == 0 || b == 0 || c == 0 || host_len < 0 {
-            logger.warn(&format!("[{}] 转服握手格式异常，拒绝转发", conn_id));
-            ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::Relaxed);
-            return;
+        match rewrite_transfer_intention(&hs_pkt) {
+            Some(packet) => {
+                logger.info(&format!(
+                    "[{}] 强制转服：已将握手意图 Intent 3 改写为 Intent 2（登录）",
+                    conn_id
+                ));
+                packet
+            }
+            None => {
+                logger.warn(&format!("[{}] 转服握手无法安全改写为 Intent 2，拒绝转发", conn_id));
+                ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::Relaxed);
+                return;
+            }
         }
-        let state_offset = a + b + c + host_len as usize + 2;
-        let mut packet = hs_pkt.clone();
-        if state_offset >= packet.len() || packet[state_offset] != 3 {
-            logger.warn(&format!("[{}] 转服握手意图编码异常，拒绝转发", conn_id));
-            ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::Relaxed);
-            return;
-        }
-        packet[state_offset] = 2;
-        logger.info(&format!("[{}] 强制转服：将握手意图 3 转换为普通登录意图 2", conn_id));
-        packet
     } else {
         hs_pkt.clone()
     };
