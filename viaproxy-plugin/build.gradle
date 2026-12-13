@@ -2,7 +2,9 @@ plugins { id 'java' }
 group = 'cn.mits'
 version = '1.1.0'
 
-// Compile against Java 17 APIs without requiring a separate JDK 17 toolchain.
+// Compile against the same ViaProxy API used by Login-Hall and the deployed
+// proxy runtime. Backend session switching depends on the 3.5.x connection
+// lifecycle and must not be compiled against the older 3.4.14 API.
 repositories {
     mavenCentral()
     maven { name = 'ViaVersion'; url = 'https://repo.viaversion.com/everything' }
@@ -13,7 +15,7 @@ def commandApiJar = providers.gradleProperty('commandApiJar')
 
 dependencies {
     // ViaProxy supplies the runtime API; it must not be bundled into the plugin.
-    compileOnly('net.raphimc:ViaProxy:3.4.14') { transitive = false }
+    compileOnly('net.raphimc:ViaProxy:3.5.0') { transitive = false }
     // Loaded by ViaProxy as a declared plugin dependency; do not shade it into NekoGate.
     compileOnly files(commandApiJar)
     // Bundle SQLite JDBC and Bouncy Castle for the standalone NekoGate plugin.
