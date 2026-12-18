@@ -183,25 +183,29 @@ pub fn handle_client(
             .unwrap_or_else(|_| "?".into())
     ));
 
-    let forwarded_handshake = if handshake.as_ref().is_some_and(|h| h.next_state == 3) && force_transfer {
-        match rewrite_transfer_intention(&hs_pkt) {
-            Some(packet) => {
+    let forwarded_handshake = if handshake.as_ref().is_some_and(|h| h.next_state == 3) {
+        match prepare_transfer_intention(&hs_pkt, force_transfer) {
+            Some(packet) if force_transfer => {
                 logger.info(&format!(
                     "[{}] 强制转服：已将握手意图 Intent 3 改写为 Intent 2（登录）",
                     conn_id
                 ));
                 packet
             }
+            Some(packet) => {
+                logger.info(&format!(
+                    "[{}] 强制转服已关闭：保持 Transfer Intent 3 原样转发",
+                    conn_id
+                ));
+                packet
+            }
             None => {
-                logger.warn(&format!("[{}] 转服握手无法安全改写为 Intent 2，拒绝转发", conn_id));
+                logger.warn(&format!("[{}] 转服握手无法安全处理，拒绝转发", conn_id));
                 ACTIVE_CONNECTIONS.fetch_sub(1, Ordering::Relaxed);
                 return;
             }
         }
     } else {
-        if handshake.as_ref().is_some_and(|h| h.next_state == 3) {
-            logger.info(&format!("[{}] 强制转服已关闭：保持 Transfer Intent 3 原样转发", conn_id));
-        }
         hs_pkt.clone()
     };
 
