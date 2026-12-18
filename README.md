@@ -110,6 +110,8 @@ cargo build --release
 | `--no-broadcast` | 关闭 | 禁用 UDP 局域网发现广播 |
 | `--log-level` | `INFO` | 日志等级 |
 | `--viaproxy-port` | `25568` | Rust 与 ViaProxy 之间的本机监听端口 |
+| `--force-transfer [true|false]` | `true` | 是否将客户端 Transfer Intent 3 强制改写为普通 Login Intent 2 |
+| `--no-force-transfer` | — | 关闭强制转服，Transfer Intent 3 原样转发 |
 
 也可以将后端地址作为位置参数传入：
 
@@ -121,6 +123,19 @@ cargo run --release -- play.example.com:25565
 
 ```sh
 cargo run --release -- --listen 0.0.0.0:25566 --target play.example.com:25565 --motd "My Minecraft Server"
+```
+
+强制转服默认开启（保持旧行为）。如需关闭并让 ViaProxy 原样接收 Transfer Intent 3：
+
+```powershell
+cargo run --release -- --no-force-transfer
+```
+
+也可以显式指定：
+
+```powershell
+cargo run --release -- --force-transfer true
+cargo run --release -- --force-transfer false
 ```
 
 示例：指定 LAN 广播网卡并调整日志等级：
