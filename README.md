@@ -82,7 +82,9 @@ Copy-Item ..\\ViaProxy-CommandAPI\\build\\libs\\ViaProxy-CommandAPI-0.1.0-SNAPSH
 cargo run --release
 ```
 
-启动时程序会先查询 ViaProxy 官方最新稳定 Release；首次启动会下载 JAR，后续默认每 24 小时检查一次。下载前会校验 GitHub Release 提供的 SHA-256、文件大小和 JAR 主类，更新前备份旧版本，再替换运行时 JAR。更新失败时保留旧版本；如果是首次启动且没有缓存 JAR，则会停止启动并报告错误。之后自动构建 NekoGate 插件、将插件复制到 `plugins/`，再启动 ViaProxy。**首次运行前还需要单独安装 ViaProxy-CommandAPI 插件**；它是 NekoGate 的必需依赖，不会被打包进 NekoGate JAR。编译期 API 固定为 ViaProxy 3.5.1，运行时使用官方最新稳定版。\\n\\n如需临时禁用自动更新，可设置环境变量 `NEKOGATE_DISABLE_VIAPROXY_AUTO_UPDATE=1`；禁用时必须已有运行目录下的 `ViaProxy.jar`。\n\n如果希望直接运行编译后的程序：
+启动时程序会先查询 ViaProxy 官方最新稳定 Release；首次启动会下载 JAR，后续默认每 24 小时检查一次。下载前会校验 GitHub Release 提供的 SHA-256、文件大小和 JAR 主类，更新前备份旧版本，再替换运行时 JAR。更新失败时保留旧版本；如果是首次启动且没有缓存 JAR，则会停止启动并报告错误。之后自动构建 NekoGate 插件、将插件复制到 `plugins/`，再启动 ViaProxy。**首次运行前还需要单独安装 ViaProxy-CommandAPI 插件**；它是 NekoGate 的必需依赖，不会被打包进 NekoGate JAR。编译期 API 固定为 ViaProxy 3.5.1，运行时使用官方最新稳定版。
+
+如需临时禁用自动更新，可设置环境变量 `NEKOGATE_DISABLE_VIAPROXY_AUTO_UPDATE=1`；禁用时必须已有运行目录下的 `ViaProxy.jar`。\n\n如果希望直接运行编译后的程序：
 
 ```powershell
 cargo build --release
@@ -249,12 +251,11 @@ logging.locations=true
 │   ├── logger.rs
 │   └── util.rs
 ├── viaproxy-plugin/        # ViaProxy 聊天注入插件工程
-├── scripts/                # 插件自动构建脚本
+├── scripts/                # 插件构建与 ViaProxy 官方 Release 下载/更新脚本
 ├── data/                   # 日志文本与界面字符等运行数据
 ├── plugins/                # 运行时安装的 ViaProxy 插件
 ├── Log/                    # 运行日志
-├── Cargo.toml
-└── scripts/                # ViaProxy 官方 Release 下载/更新脚本
+└── Cargo.toml
 ```
 
 ## 开发
