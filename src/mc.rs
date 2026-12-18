@@ -195,6 +195,21 @@ pub fn rewrite_transfer_intention(data: &[u8]) -> Option<Vec<u8>> {
     Some(rewritten)
 }
 
+/// Prepare a Transfer-intent handshake for ViaProxy. When force_transfer is
+/// enabled, rewrite Intent 3 to Login Intent 2; otherwise preserve the exact
+/// original handshake payload. Returns None for malformed/non-transfer input.
+pub fn prepare_transfer_intention(data: &[u8], force_transfer: bool) -> Option<Vec<u8>> {
+    let handshake = parse_handshake(data)?;
+    if handshake.next_state != 3 {
+        return None;
+    }
+    if force_transfer {
+        rewrite_transfer_intention(data)
+    } else {
+        Some(data.to_vec())
+    }
+}
+
 pub fn next_state_name(ns: i32) -> &'static str {
     match ns {
         1 => "状态查询",
@@ -264,14 +279,19 @@ mod handshake_tests {
     }
 
     #[test]
-    fn disabled_force_transfer_keeps_transfer_intention_unchanged() {
+    fn force_transfer_option_controls_intent_rewrite() {
         let transfer = vec![
             0x00, 0xFE, 0x05, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't',
             0x63, 0xDD, 0x03,
         ];
-        // When the option is disabled, the proxy forwards the original payload.
-        assert_eq!(transfer.last(), Some(&0x03));
-        assert_eq!(parse_handshake(&transfer).expect("transfer handshake").next_state, 3);
+
+        let forced = prepare_transfer_intention(&transfer, true).expect("forced transfer");
+        assert_eq!(forced.last(), Some(&0x02));
+        assert_eq!(parse_handshake(&forced).expect("login handshake").next_state, 2);
+
+        let passthrough = prepare_transfer_intention(&transfer, false).expect("passthrough transfer");
+        assert_eq!(passthrough, transfer);
+        assert_eq!(parse_handshake(&passthrough).expect("transfer handshake").next_state, 3);
     }
 
     #[test]
