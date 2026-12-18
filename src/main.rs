@@ -82,11 +82,14 @@ fn main() {
         .ok()
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))
         .unwrap_or_else(|| cwd.clone());
-    let runtime_dir = if cwd.join("scripts").is_dir() {
-        cwd.clone()
-    } else {
-        base_dir.clone()
-    };
+    // Resolve the project/runtime root even when the executable is launched
+    // from target/release or from another working directory.
+    let runtime_dir = cwd
+        .ancestors()
+        .chain(base_dir.ancestors())
+        .find(|path| path.join("scripts").is_dir())
+        .map(|path| path.to_path_buf())
+        .unwrap_or_else(|| cwd.clone());
 
     // Cargo places the executable under target/<profile>, but runtime assets
     // live in the project working directory. Prefer the working directory
@@ -290,6 +293,7 @@ fn main() {
         &viaproxy_addr,
         &t_host,
         t_port,
+        &runtime_dir,
         logger.clone(),
     ) {
         Ok(child) => child,
