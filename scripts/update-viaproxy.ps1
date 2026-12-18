@@ -157,7 +157,8 @@ try {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $jarArchive = [System.IO.Compression.ZipFile]::OpenRead($jarPath)
     try {
-        if ($null -eq ($jarArchive.GetEntry('net/raphimc/viaproxy/ViaProxy.class'))) {
+        $mainClassEntry = $jarArchive.GetEntry('net/raphimc/viaproxy/ViaProxy.class')
+        if ($null -eq $mainClassEntry) {
             throw '下载的 JAR 未通过 ViaProxy 主类校验。'
         }
     } finally {
