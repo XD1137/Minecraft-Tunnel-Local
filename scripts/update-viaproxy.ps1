@@ -152,7 +152,14 @@ try {
         throw "ViaProxy JAR 下载失败，已重试 3 次。最后错误：$($lastDownloadError.Exception.Message)"
     }
 
-    if ($asset.digest -notmatch '^sha256:(.+)
+    if ($asset.digest -notmatch '^sha256:(.+)$') {
+        throw 'GitHub Release 未提供可验证的 SHA-256 摘要，拒绝安装。'
+    }
+    $expectedDigest = $Matches[1].ToLowerInvariant()
+    $actualDigest = (Get-FileHash -Algorithm SHA256 -Path $jarPath).Hash.ToLowerInvariant()
+    if ($actualDigest -ne $expectedDigest) {
+        throw '官方 ViaProxy JAR 的 SHA-256 校验失败。'
+    }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $jarArchive = [System.IO.Compression.ZipFile]::OpenRead($jarPath)
