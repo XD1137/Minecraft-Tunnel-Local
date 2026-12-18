@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -52,15 +53,19 @@ def main():
 
     if target.is_file():
         state = read_state(state_path)
-        try:
-            checked = datetime.datetime.fromisoformat(
-                state["last_checked_utc"].replace("Z", "+00:00")
-            )
-            if (now - checked).total_seconds() < 24 * 60 * 60:
-                print("[ViaProxy] 最近 24 小时已检查过官方更新。")
-                return 0
-        except (KeyError, TypeError, ValueError):
-            pass
+        # Older updater versions stored a CI commit SHA instead of a release
+        # tag. Force those installations through the 3.5.1 release migration.
+        release_match = re.match(r"^v?(\d+)\.(\d+)\.(\d+)", state.get("release_tag", ""))
+        if release_match and tuple(map(int, release_match.groups())) >= (3, 5, 1):
+            try:
+                checked = datetime.datetime.fromisoformat(
+                    state["last_checked_utc"].replace("Z", "+00:00")
+                )
+                if (now - checked).total_seconds() < 24 * 60 * 60:
+                    print("[ViaProxy] 最近 24 小时已检查过官方更新。")
+                    return 0
+            except (KeyError, TypeError, ValueError):
+                pass
 
     print("[ViaProxy] 正在查询 ViaProxy 官方最新稳定 Release...")
     release = get_json(
