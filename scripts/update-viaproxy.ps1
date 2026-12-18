@@ -152,12 +152,49 @@ try {
         throw "ViaProxy JAR 下载失败，已重试 3 次。最后错误：$($lastDownloadError.Exception.Message)"
     }
 
-    if ($asset.digest -match '^sha256:(.+)$') {
-        $expectedDigest = $Matches[1].ToLowerInvariant()
-        $actualDigest = (Get-FileHash -Algorithm SHA256 -Path $jarPath).Hash.ToLowerInvariant()
-        if ($actualDigest -ne $expectedDigest) {
-            throw '官方 ViaProxy JAR 的 SHA-256 校验失败。'
+    if ($asset.digest -notmatch '^sha256:(.+)
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $jarArchive = [System.IO.Compression.ZipFile]::OpenRead($jarPath)
+    try {
+        if (-not $jarArchive.GetEntry('net/raphimc/viaproxy/ViaProxy.class')) {
+            throw '下载的 JAR 未通过 ViaProxy 主类校验。'
         }
+    } finally {
+        $jarArchive.Dispose()
+    }
+
+    New-Item -ItemType Directory -Force -Path $TargetDirectory | Out-Null
+    if (Test-Path $TargetPath -PathType Leaf) {
+        $backupPath = "$TargetPath.backup.$([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss'))"
+        Copy-Item -Path $TargetPath -Destination $backupPath
+        Write-Host "[ViaProxy] 已备份旧版本: $backupPath"
+    }
+
+    $stagedPath = "$TargetPath.download"
+    Copy-Item -Path $jarPath -Destination $stagedPath -Force
+    Move-Item -Path $stagedPath -Destination $TargetPath -Force
+
+    @{
+        release_tag = $release.tag_name
+        version = $asset.name
+        last_checked_utc = [DateTimeOffset]::UtcNow.ToString('o')
+    } | ConvertTo-Json | Set-Content -Encoding UTF8 -Path $StatePath
+
+    Write-Host "[ViaProxy] 已更新到官方 Release: $($release.tag_name) ($($asset.name))"
+    Write-Host '[ViaProxy] 新版本将在本次启动中生效。'
+} finally {
+    if (Test-Path $TempRoot) {
+        Remove-Item -Path $TempRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+) {
+        throw 'GitHub Release 未提供可验证的 SHA-256 摘要，拒绝安装。'
+    }
+    $expectedDigest = $Matches[1].ToLowerInvariant()
+    $actualDigest = (Get-FileHash -Algorithm SHA256 -Path $jarPath).Hash.ToLowerInvariant()
+    if ($actualDigest -ne $expectedDigest) {
+        throw '官方 ViaProxy JAR 的 SHA-256 校验失败。'
     }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
