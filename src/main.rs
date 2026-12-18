@@ -210,7 +210,7 @@ fn main() {
 
     // ---------- 安装 ViaProxy 原生聊天注入插件 ----------
     let plugin_candidates = [
-        cwd.join("viaproxy-plugin").join("build").join("libs").join("nekogate-viaproxy-plugin.jar"),
+        runtime_dir.join("viaproxy-plugin").join("build").join("libs").join("nekogate-viaproxy-plugin.jar"),
         base_dir.join("viaproxy-plugin").join("build").join("libs").join("nekogate-viaproxy-plugin.jar"),
     ];
     // Build the plugin on first launch so a fresh clone can start with one command.
@@ -219,15 +219,21 @@ fn main() {
         // Inherit the console streams instead of buffering them. This keeps Gradle's
         // progress visible and, crucially, ensures startup failures are not hidden
         // when the asynchronous logger thread is stopped by an early return.
+        let build_script = runtime_dir.join("scripts").join(if cfg!(windows) {
+            "build-viaproxy-plugin.ps1"
+        } else {
+            "build-viaproxy-plugin.sh"
+        });
         #[cfg(windows)]
         let build_result = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/build-viaproxy-plugin.ps1"])
-            .current_dir(&cwd)
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(&build_script)
+            .current_dir(&runtime_dir)
             .status();
         #[cfg(not(windows))]
         let build_result = std::process::Command::new("sh")
-            .args(["scripts/build-viaproxy-plugin.sh"])
-            .current_dir(&cwd)
+            .arg(&build_script)
+            .current_dir(&runtime_dir)
             .status();
 
         match build_result {
