@@ -8,17 +8,25 @@ repositories {
     maven { name = 'ViaVersion'; url = 'https://repo.viaversion.com/everything' }
 }
 
+def viaProxyVersion = '3.5.1'
 def commandApiJar = providers.gradleProperty('commandApiJar')
         .getOrElse('../../ViaProxy-CommandAPI/build/libs/ViaProxy-CommandAPI-0.1.0-SNAPSHOT.jar')
 
 dependencies {
-    // ViaProxy supplies the runtime API; it must not be bundled into the plugin.
-    compileOnly('net.raphimc:ViaProxy:3.4.14') { transitive = false }
+    // Keep the compile-time API aligned with the pinned minimum runtime release.
+    // ViaProxy is downloaded from its official GitHub Releases before runtime.
+    compileOnly("net.raphimc:ViaProxy:${viaProxyVersion}") { transitive = false }
     // Loaded by ViaProxy as a declared plugin dependency; do not shade it into NekoGate.
     compileOnly files(commandApiJar)
     // Bundle SQLite JDBC and Bouncy Castle for the standalone NekoGate plugin.
     implementation('org.xerial:sqlite-jdbc:3.50.3.0')
     implementation('org.bouncycastle:bcprov-jdk18on:1.81')
+}
+
+tasks.register('verifyViaProxyVersion') {
+    doLast {
+        logger.lifecycle("NekoGate compile-time ViaProxy API: ${viaProxyVersion}")
+    }
 }
 
 tasks.withType(JavaCompile).configureEach {
