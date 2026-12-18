@@ -20,8 +20,14 @@ try {
         try {
             $state = Get-Content -Raw -Path $StatePath | ConvertFrom-Json
             $lastCheck = [DateTimeOffset]::Parse($state.last_checked_utc)
-            if (([DateTimeOffset]::UtcNow - $lastCheck).TotalHours -lt 24) {
-                Write-Host '[ViaProxy] 最近 24 小时已检查过更新。'
+            $stateVersion = $null
+            if ($state.release_tag -match '^v?(\d+\.\d+\.\d+)') {
+                $stateVersion = [version]$Matches[1]
+            }
+            # Migrate older 3.4.x / CI-commit state files immediately to 3.5.1+.
+            if ($stateVersion -and $stateVersion -ge [version]'3.5.1' -and
+                ([DateTimeOffset]::UtcNow - $lastCheck).TotalHours -lt 24) {
+                Write-Host '[ViaProxy] 最近 24 小时已检查过官方更新。'
                 exit 0
             }
         } catch {
