@@ -2,7 +2,14 @@ plugins { id 'java' }
 group = 'cn.mits'
 version = '1.1.0'
 
-// Compile against Java 17 APIs without requiring a separate JDK 17 toolchain.
+// Compile against the exact official 3.5.1 release API. The release is not
+// assumed to be published as a Maven module; keep the downloaded JAR under
+// build/ (ignored by Git), never in the source repository.
+def viaProxyVersion = '3.5.1'
+def viaProxyReleaseUrl = "https://github.com/ViaVersion/ViaProxy/releases/download/v${viaProxyVersion}/ViaProxy-${viaProxyVersion}.jar"
+def viaProxyReleaseSha256 = 'd2e5a69bea90e3b5d9e1c8be182070f9af22b008d1ba2ddae998bd3961be660c'
+def viaProxyApiJar = layout.buildDirectory.file("deps/ViaProxy-${viaProxyVersion}.jar").get().asFile
+
 repositories {
     mavenCentral()
     maven { name = 'ViaVersion'; url = 'https://repo.viaversion.com/everything' }
@@ -12,13 +19,74 @@ def commandApiJar = providers.gradleProperty('commandApiJar')
         .getOrElse('../../ViaProxy-CommandAPI/build/libs/ViaProxy-CommandAPI-0.1.0-SNAPSHOT.jar')
 
 dependencies {
-    // ViaProxy supplies the runtime API; it must not be bundled into the plugin.
-    compileOnly('net.raphimc:ViaProxy:3.4.14') { transitive = false }
+    // ViaProxy is a single executable distribution; use it as compileOnly and
+    // do not bundle it into the NekoGate plugin.
+    compileOnly files(viaProxyApiJar)
     // Loaded by ViaProxy as a declared plugin dependency; do not shade it into NekoGate.
     compileOnly files(commandApiJar)
     // Bundle SQLite JDBC and Bouncy Castle for the standalone NekoGate plugin.
     implementation('org.xerial:sqlite-jdbc:3.50.3.0')
     implementation('org.bouncycastle:bcprov-jdk18on:1.81')
+}
+
+tasks.register('downloadViaProxyApi') {
+    outputs.file(viaProxyApiJar)
+    // Always re-verify the cached binary; a file's mere existence is not enough.
+    outputs.upToDateWhen { false }
+    doLast {
+        def validJar = { File file ->
+            if (!file.isFile()) return false
+            def digest = java.security.MessageDigest.getInstance('SHA-256')
+            file.withInputStream { input ->
+                byte[] buffer = new byte[1024 * 1024]
+                int count
+                while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count)
+            }
+            def actual = digest.digest().encodeHex().toString()
+            if (actual != viaProxyReleaseSha256) return false
+            def zip = new java.util.zip.ZipFile(file)
+            try {
+                return zip.getEntry('net/raphimc/viaproxy/ViaProxy.class') != null
+            } finally {
+                zip.close()
+            }
+        }
+
+        if (validJar(viaProxyApiJar)) {
+            logger.lifecycle("Using cached ViaProxy ${viaProxyVersion} compile API")
+            return
+        }
+
+        viaProxyApiJar.parentFile.mkdirs()
+        def staged = new File(viaProxyApiJar.parentFile, viaProxyApiJar.name + '.download')
+        staged.delete()
+        logger.lifecycle("Downloading official ViaProxy ${viaProxyVersion} compile API...")
+        try {
+            def connection = new URL(viaProxyReleaseUrl).openConnection()
+            connection.connectTimeout = 30000
+            connection.readTimeout = 120000
+            connection.setRequestProperty('User-Agent', 'NekoProxy-Build')
+            connection.getInputStream().withCloseable { input ->
+                staged.withOutputStream { output -> input.transferTo(output) }
+            }
+            if (!validJar(staged)) {
+                throw new GradleException('ViaProxy 3.5.1 download failed SHA-256 or main-class validation')
+            }
+            java.nio.file.Files.move(
+                    staged.toPath(),
+                    viaProxyApiJar.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (Exception error) {
+            staged.delete()
+            throw new GradleException("Unable to download/verify official ViaProxy ${viaProxyVersion}", error)
+        }
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn tasks.named('downloadViaProxyApi')
 }
 
 tasks.withType(JavaCompile).configureEach {

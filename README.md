@@ -46,10 +46,10 @@ Rust 代理负责接入客户端、跟踪连接状态和统计流量；ViaProxy 
 
 - **Rust 工具链**：安装稳定版 Rust（包含 Cargo）。
 - **Java**：基础 NekoProxy / NekoGate 功能需要 JDK 17 或更高版本。只有选择安装独立的 Login-Hall 大厅插件时，才需要 Java 25 或更高版本。
-- **ViaProxy**：首次启动会自动检查并下载 ViaProxy 官方最新成功构建（包含对应版本的 ViaVersion）；若无法联网，可手动将 `ViaProxy.jar` 放在项目根目录。
+- **ViaProxy**：运行时自动从官方 GitHub Releases 下载最新稳定版（当前最低/编译 API 基线为 3.5.1），并在启动时检查更新；仓库不存储 ViaProxy 成品 JAR。需要联网访问 GitHub Releases。
 - **Gradle 构建环境**：首次启动时，项目会调用 `scripts/build-viaproxy-plugin.ps1`（Windows）或 `scripts/build-viaproxy-plugin.sh`（Linux / macOS）自动构建 NekoGate 插件；构建脚本会自动下载 Gradle，无需预装。
 - **ViaProxy-CommandAPI**：NekoGate 运行时依赖独立的 `ViaProxy-CommandAPI` 插件。必须先构建并将 `ViaProxy-CommandAPI-0.1.0-SNAPSHOT.jar` 安装到 ViaProxy 的 `plugins/` 目录，再安装 NekoGate 插件。
-- **Python 3.7+（Linux / macOS）**：用于启动前执行 ViaProxy 官方更新检查；Windows 使用系统 PowerShell。
+- **Python 3.7+（Linux / macOS）**：用于启动前下载/更新 ViaProxy；Windows 使用系统 PowerShell。
 
 ## 快速开始
 
@@ -62,7 +62,7 @@ cd SerVer-MInecraft-NEXT
 
 ### 2. ViaProxy 自动更新
 
-首次启动会自动下载官方最新成功构建。若服务器无法联网，可手动将 `ViaProxy.jar` 或 `ViaProxy-3.4.14.jar` 放在项目根目录。
+首次启动会从 ViaProxy 官方 GitHub Releases 下载最新稳定版（至少 3.5.1），并保存为运行目录下的 `ViaProxy.jar`。该文件、更新状态和备份均属于本地运行时文件，不提交到 Git。
 
 ### 3. 安装共享命令 API
 
@@ -82,7 +82,9 @@ Copy-Item ..\\ViaProxy-CommandAPI\\build\\libs\\ViaProxy-CommandAPI-0.1.0-SNAPSH
 cargo run --release
 ```
 
-首次启动时，程序会先检查 ViaProxy 官方最新成功构建；如有更新，会下载并校验构建产物，备份旧 JAR 后替换。之后自动构建 NekoGate 插件、将插件复制到 `plugins/`，再启动 ViaProxy。**首次运行前还需要单独安装 ViaProxy-CommandAPI 插件**；它是 NekoGate 的必需依赖，不会被打包进 NekoGate JAR。更新检查默认每 24 小时执行一次，网络不可用时会继续使用本地旧版本。\n\n如需临时禁用 ViaProxy 自动更新，可设置环境变量 `NEKOGATE_DISABLE_VIAPROXY_AUTO_UPDATE=1`。
+启动时程序会先查询 ViaProxy 官方最新稳定 Release；首次启动会下载 JAR，后续默认每 24 小时检查一次。下载前会校验 GitHub Release 提供的 SHA-256、文件大小和 JAR 主类，更新前备份旧版本，再替换运行时 JAR。更新失败时保留旧版本；如果是首次启动且没有缓存 JAR，则会停止启动并报告错误。之后自动构建 NekoGate 插件、将插件复制到 `plugins/`，再启动 ViaProxy。**首次运行前还需要单独安装 ViaProxy-CommandAPI 插件**；它是 NekoGate 的必需依赖，不会被打包进 NekoGate JAR。编译期 API 固定为 ViaProxy 3.5.1，运行时使用官方最新稳定版。
+
+如需临时禁用自动更新，可设置环境变量 `NEKOGATE_DISABLE_VIAPROXY_AUTO_UPDATE=1`；禁用时必须已有运行目录下的 `ViaProxy.jar`。
 
 如果希望直接运行编译后的程序：
 
@@ -251,12 +253,11 @@ logging.locations=true
 │   ├── logger.rs
 │   └── util.rs
 ├── viaproxy-plugin/        # ViaProxy 聊天注入插件工程
-├── scripts/                # 插件自动构建脚本
+├── scripts/                # 插件构建与 ViaProxy 官方 Release 下载/更新脚本
 ├── data/                   # 日志文本与界面字符等运行数据
 ├── plugins/                # 运行时安装的 ViaProxy 插件
 ├── Log/                    # 运行日志
-├── Cargo.toml
-└── ViaProxy.jar            # 需自行放置的 ViaProxy 程序
+└── Cargo.toml
 ```
 
 ## 开发

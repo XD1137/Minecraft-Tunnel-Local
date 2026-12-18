@@ -3,7 +3,7 @@ name: Rust CI
 on:
   pull_request:
   push:
-    branches: [main, feature/shared-command-api]
+    branches: [main, feature/shared-command-api, feature/viaproxy-3.5.1-auto-update]
   workflow_dispatch:
 
 permissions:
