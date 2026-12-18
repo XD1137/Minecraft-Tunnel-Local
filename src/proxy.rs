@@ -39,6 +39,7 @@ pub fn handle_client(
     t_port: u16,
     players: Players,
     logger: Arc<Logger>,
+    force_transfer: bool,
 ) {
     // The listener is nonblocking for accept(); explicitly make each accepted
     // client stream blocking before handing it to the packet-reading threads.
@@ -182,7 +183,7 @@ pub fn handle_client(
             .unwrap_or_else(|_| "?".into())
     ));
 
-    let forwarded_handshake = if handshake.as_ref().is_some_and(|h| h.next_state == 3) {
+    let forwarded_handshake = if handshake.as_ref().is_some_and(|h| h.next_state == 3) && force_transfer {
         match rewrite_transfer_intention(&hs_pkt) {
             Some(packet) => {
                 logger.info(&format!(
@@ -198,6 +199,9 @@ pub fn handle_client(
             }
         }
     } else {
+        if handshake.as_ref().is_some_and(|h| h.next_state == 3) {
+            logger.info(&format!("[{}] 强制转服已关闭：保持 Transfer Intent 3 原样转发", conn_id));
+        }
         hs_pkt.clone()
     };
 
