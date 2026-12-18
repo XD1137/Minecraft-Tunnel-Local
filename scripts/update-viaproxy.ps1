@@ -6,6 +6,7 @@
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Repository = 'ViaVersion/ViaProxy'
+$MinimumReleaseVersion = [version]'3.5.1'
 $TargetPath = [System.IO.Path]::GetFullPath($TargetPath)
 $TargetDirectory = Split-Path -Parent $TargetPath
 $StatePath = "$TargetPath.update-state.json"
@@ -25,8 +26,8 @@ try {
                 $stateVersion = [version]$Matches[1]
             }
             # Migrate older 3.4.x / CI-commit state files immediately to 3.5.1+.
-            if ($stateVersion -and $stateVersion -ge [version]'3.5.1' -and
-                ([DateTimeOffset]::UtcNow - $lastCheck).TotalHours -lt 24) {
+            $recentCheck = (([DateTimeOffset]::UtcNow - $lastCheck).TotalHours -lt 24)
+            if (($null -ne $stateVersion) -and ($stateVersion -ge $MinimumReleaseVersion) -and $recentCheck) {
                 Write-Host '[ViaProxy] 最近 24 小时已检查过官方更新。'
                 exit 0
             }
