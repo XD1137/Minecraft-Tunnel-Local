@@ -31,6 +31,8 @@ dependencies {
 
 tasks.register('downloadViaProxyApi') {
     outputs.file(viaProxyApiJar)
+    // Always re-verify the cached binary; a file's mere existence is not enough.
+    outputs.upToDateWhen { false }
     doLast {
         def validJar = { File file ->
             if (!file.isFile()) return false
