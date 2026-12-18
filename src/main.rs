@@ -314,8 +314,9 @@ fn main() {
                     let viaproxy_port = a.viaproxy_port;
                     let players = players.clone();
                     let logger = logger.clone();
+                    let force_transfer = a.force_transfer;
                     std::thread::spawn(move || {
-                        proxy::handle_client(client, viaproxy_host, viaproxy_port, players, logger, a.force_transfer);
+                        proxy::handle_client(client, viaproxy_host, viaproxy_port, players, logger, force_transfer);
                     });
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
