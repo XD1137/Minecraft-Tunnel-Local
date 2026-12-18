@@ -103,7 +103,7 @@ tasks.register('downloadViaProxyApi') {
                     }
                 } else {
                     def range = probe.getHeaderField('Content-Range')
-                    def matcher = range == null ? null : (range =~ /^bytes 0-0\\/(\\d+)$/)
+                    def matcher = range == null ? null : (range =~ /^bytes 0-0\/(\d+)$/)
                     if (matcher == null || !matcher.matches()) {
                         throw new GradleException("Invalid Content-Range response: ${range}")
                     }
