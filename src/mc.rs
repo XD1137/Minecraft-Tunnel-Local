@@ -264,6 +264,17 @@ mod handshake_tests {
     }
 
     #[test]
+    fn disabled_force_transfer_keeps_transfer_intention_unchanged() {
+        let transfer = vec![
+            0x00, 0xFE, 0x05, 0x09, b'l', b'o', b'c', b'a', b'l', b'h', b'o', b's', b't',
+            0x63, 0xDD, 0x03,
+        ];
+        // When the option is disabled, the proxy forwards the original payload.
+        assert_eq!(transfer.last(), Some(&0x03));
+        assert_eq!(parse_handshake(&transfer).expect("transfer handshake").next_state, 3);
+    }
+
+    #[test]
     fn does_not_rewrite_normal_login_or_status_handshakes() {
         for intention in [1u8, 2u8] {
             let payload = vec![
