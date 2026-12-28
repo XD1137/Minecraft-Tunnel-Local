@@ -339,7 +339,7 @@ public final class ViaProxyChatPlugin extends ViaProxyPlugin {
             ProxyConnection connection = connection(channel);
             if (connection != null && isPlayer(connection, target)) {
                 var profile = connection.getGameProfile();
-                if (profile != null && profile.getId() != null) uuid = profile.getId().toString();
+                if (profile != null && profile.id() != null) uuid = profile.id().toString();
                 break;
             }
         }
@@ -406,7 +406,7 @@ public final class ViaProxyChatPlugin extends ViaProxyPlugin {
             ProxyConnection connection = connection(channel);
             if (connection == null) continue;
             var profile = connection.getGameProfile();
-            if (profile != null && profile.getName() != null) players.add(profile.getName());
+            if (profile != null && profile.name() != null) players.add(profile.name());
         }
         JsonObject response = new JsonObject();
         response.addProperty("ok", true);
@@ -421,7 +421,7 @@ public final class ViaProxyChatPlugin extends ViaProxyPlugin {
             ProxyConnection connection = connection(channel);
             if (connection == null || connection.getGameProfile() == null) continue;
             var profile = connection.getGameProfile();
-            if (profile.getName() != null) result.add(new NekoGateAPI.Player(profile.getId(), profile.getName()));
+            if (profile.name() != null) result.add(new NekoGateAPI.Player(profile.id(), profile.name()));
         }
         return List.copyOf(result);
     }
@@ -503,15 +503,15 @@ public final class ViaProxyChatPlugin extends ViaProxyPlugin {
                 ProxyConnection connection = connection(channel);
                 if (connection == null || connection.isClosed()) continue;
                 var profile = connection.getGameProfile();
-                if (profile == null || profile.getName() == null) continue;
-                String sessionKey = profile.getId() == null ? profile.getName().toLowerCase() : profile.getId().toString();
+                if (profile == null || profile.name() == null) continue;
+                String sessionKey = profile.id() == null ? profile.name().toLowerCase() : profile.id().toString();
                 if (this.rejectedSessions.contains(sessionKey)) continue;
                 try {
-                    String reason = findBanReason(profile.getId() == null ? null : profile.getId().toString(), profile.getName());
+                    String reason = findBanReason(profile.id() == null ? null : profile.id().toString(), profile.name());
                     if (reason != null) {
                         this.rejectedSessions.add(sessionKey);
                         connection.kickClient("Banned: " + reason);
-                        System.out.println("[NekoGate] Rejected banned player " + profile.getName());
+                        System.out.println("[NekoGate] Rejected banned player " + profile.name());
                     }
                 } catch (SQLException e) {
                     System.err.println("[NekoGate] Ban lookup failed: " + e);
@@ -524,7 +524,7 @@ public final class ViaProxyChatPlugin extends ViaProxyPlugin {
                         ProxyConnection connection = connection(channel);
                         if (connection == null || connection.getGameProfile() == null) return false;
                         var profile = connection.getGameProfile();
-                        return profile.getName() != null && key.equals(profile.getId() == null ? profile.getName().toLowerCase() : profile.getId().toString());
+                        return profile.name() != null && key.equals(profile.id() == null ? profile.name().toLowerCase() : profile.id().toString());
                     }));
             try { Thread.sleep(250L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
         }
@@ -555,7 +555,7 @@ public final class ViaProxyChatPlugin extends ViaProxyPlugin {
 
     private static boolean isPlayer(ProxyConnection connection, String target) {
         var profile = connection.getGameProfile();
-        return profile != null && profile.getName() != null && profile.getName().equalsIgnoreCase(target);
+        return profile != null && profile.name() != null && profile.name().equalsIgnoreCase(target);
     }
 
     private int[] broadcast(String message) {
@@ -587,7 +587,7 @@ public final class ViaProxyChatPlugin extends ViaProxyPlugin {
         } catch (Throwable error) {
             NekoGateDiagnosticLogger diagnostics = this.diagnosticLogger;
             if (diagnostics != null) diagnostics.error("packet_injection.chat_failed", Map.of(
-                    "player", String.valueOf(connection.getGameProfile() == null ? null : connection.getGameProfile().getName()),
+                    "player", String.valueOf(connection.getGameProfile() == null ? null : connection.getGameProfile().name()),
                     "clientProtocol", String.valueOf(connection.getClientVersion()),
                     "serverProtocol", String.valueOf(connection.getServerVersion()),
                     "packet", "SYSTEM_CHAT",
